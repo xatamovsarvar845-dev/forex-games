@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+
+<!DOCTYPE html>
+<html>
+<head>
+  
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Real Trading </title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: rgb(240, 240, 240);
+      overflow: hidden;
+    }
+    #container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    input, select, button {
+      padding: 5px;
+      font-size: 16px;
+    }
+    #balanceDisplay, #status, #profitLossLive, #tradeAmountDisplay {
+      position: absolute;
+      left: 10px;
+      font-size: 20px;
+    }
+    #balanceDisplay { top: 10px; }
+    #tradeAmountDisplay { top: 40px; color: orange; }
+    #profitLossLive { top: 70px; color: cyan; }
+    #status { top: 100px; font-size: 18px; color: yellow; }
+    #resultBanner {
+      position: absolute;
+      top: 150px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 40px;
+      font-weight: bold;
+      padding: 10px 20px;
+      border-radius: 10px;
+      display: none;
+      z-index: 999;
+      animation: fade 1s ease-in-out;
+    }
+    @keyframes fade {
+      0% {opacity: 0;}
+      50% {opacity: 1;}
+      100% {opacity: 0;}
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <canvas id="chart"></canvas>
+    <div id="balanceDisplay">Hisobingiz: $10000</div>
+    <div id="tradeAmountDisplay"></div>
+    <div id="profitLossLive"></div>
+    <div id="status"></div>
+    <div id="resultBanner"></div>
+    <div id="controls">
+      <input type="number" id="amount" placeholder="Enter amount" />
+      <select id="direction">
+        <option value="up">Teppaga</option>
+        <option value="down">Pastga</option>
+      </select>
+      <button onclick="startTrade()">Start </button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let price = 100000;
+    let priceHistory = [];
+    let balance = 1000;
+    let tradeAmount = 0;
+    let tradeDirection = null;
+    let tradeStartPrice = null;
+    let tradeInProgress = false;
+    let tradeStartTime = 0;
+    const TRADE_DURATION = 5000;
+
+    function updatePrice() {
+      const change = (Math.random() - 0.5) * 300;
+      price += change;
+      price = Math.max(98000, Math.min(102000, price));
+      priceHistory.push(price);
+      if (priceHistory.length > canvas.width) {
+        priceHistory.shift();
+      }
+    }
+
+    function drawChart() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.beginPath();
+      for (let i = 0; i < priceHistory.length; i++) {
+        const normalized = (priceHistory[i] - 98000) / (102000 - 98000);
+        const y = canvas.height - normalized * canvas.height;
+        if (i === 0) ctx.moveTo(i, y);
+        else ctx.lineTo(i, y);
+      }
+      ctx.strokeStyle = "lime";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function update() {
+      updatePrice();
+      drawChart();
+
+      if (tradeInProgress) {
+        const elapsed = Date.now() - tradeStartTime;
+        const priceChange = price - tradeStartPrice;
+        let currentPL = 0;
+        if (tradeDirection === "up") {
+          currentPL = priceChange >= 0 ? tradeAmount * (priceChange / 1000) : tradeAmount * (priceChange / 1000);
+        } else {
+          currentPL = priceChange <= 0 ? tradeAmount * (-priceChange / 1000) : -tradeAmount * (priceChange / 1000);
+        }
+        const plColor = currentPL >= 0 ? "lime" : "red";
+        document.getElementById("profitLossLive").innerHTML = `Live P/L: <span style="color:${plColor}">$${currentPL.toFixed(2)}</span>`;
+
+        if (elapsed >= TRADE_DURATION) {
+          tradeInProgress = false;
+          checkTradeResult();
+        }
+      }
+
+      requestAnimationFrame(update);
+    }
+
+    function startTrade() {
+      if (tradeInProgress) return;
+      const amount = parseFloat(document.getElementById("amount").value);
+      if (isNaN(amount) || amount <= 0 || amount > balance) return;
+
+      tradeAmount = amount;
+      tradeDirection = document.getElementById("direction").value;
+      tradeStartPrice = price;
+      tradeInProgress = true;
+      tradeStartTime = Date.now();
+
+      document.getElementById("status").textContent = "⏳ Trade in progress...";
+      document.getElementById("tradeAmountDisplay").textContent = `Trade Amount: $${amount}`;
+      document.getElementById("profitLossLive").textContent = "Live P/L: $0.00";
+    }
+
+    function showBanner(message, color) {
+      const banner = document.getElementById("resultBanner");
+      banner.textContent = message;
+      banner.style.backgroundColor = color;
+      banner.style.display = "block";
+
+      setTimeout(() => {
+        banner.style.display = "none";
+      }, 1500);
+    }
+
+    function checkTradeResult() {
+      let result = 0;
+      if (tradeDirection === "up" && price > tradeStartPrice) {
+        result = tradeAmount;
+      } else if (tradeDirection === "down" && price < tradeStartPrice) {
+        result = tradeAmount;
+      } else {
+        result = -tradeAmount;
+      }
+
+      balance += result;
+      document.getElementById("balanceDisplay").textContent = `Balance: $${balance.toFixed(2)}`;
+      document.getElementById("status").textContent =
+        result >= 0
+          ? `✅Yutingiz $${result.toFixed(2)}!`
+          : `❌Yutqazdingiz $${Math.abs(result).toFixed(2)}.`;
+
+      showBanner(
+        result >= 0 ? "✅ Yutuldi" : "❌ Yutqazildi",
+        result >= 0 ? "#2ecc71" : "#e74c3c"
+      );
+
+      document.getElementById("profitLossLive").textContent = "";
+      document.getElementById("tradeAmountDisplay").textContent = "";
+    }
+
+    update();
+ 
+  </script>
+</body>
+</html>
+
+
+
+</body>
+</html>
